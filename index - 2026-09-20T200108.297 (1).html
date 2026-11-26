@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sheet Forge Studio - Multi-Size, Multi-Page & Text Tool</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Fabric.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+  <!-- jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Cropper.js -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #e2e8f0; }
+    .sheet-shadow { box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.1); }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- Header -->
+  <header class="bg-slate-900 border-b border-slate-800 px-5 py-2.5 flex items-center justify-between z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-gradient-to-tr from-indigo-500 to-cyan-400 flex items-center justify-center text-white font-bold text-lg">
+        <i class="fa-solid fa-layer-group"></i>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold text-white flex items-center gap-2">Sheet Forge Studio</h1>
+        <p class="text-[11px] text-slate-400">Multi-Size, Multi-Page, Image Cropper & Typography</p>
+      </div>
+    </div>
+
+    <!-- Page Size, Orientation & Exports -->
+    <div class="flex items-center gap-2.5">
+      <div class="flex items-center bg-slate-800 rounded-lg px-2 py-1 border border-slate-700">
+        <label for="pageSizeSelect" class="text-xs text-slate-400 mr-2 font-medium">Size:</label>
+        <select id="pageSizeSelect" class="bg-slate-900 text-white text-xs font-semibold rounded px-2 py-1 border border-slate-700 focus:outline-none focus:border-indigo-500">
+          <option value="a4" selected>A4 (210 x 297 mm)</option>
+          <option value="a3">A3 (297 x 420 mm)</option>
+          <option value="a5">A5 (148 x 210 mm)</option>
+          <option value="letter">Letter (8.5 x 11 in)</option>
+          <option value="legal">Legal (8.5 x 14 in)</option>
+          <option value="photo_4x6">4 x 6 Inch (Photo)</option>
+          <option value="photo_5x7">5 x 7 Inch (Photo)</option>
+        </select>
+      </div>
+
+      <div class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700">
+        <button id="btnPortrait" class="px-2.5 py-1 text-xs font-medium rounded bg-indigo-600 text-white transition">Portrait</button>
+        <button id="btnLandscape" class="px-2.5 py-1 text-xs font-medium rounded text-slate-400 hover:text-white transition">Landscape</button>
+      </div>
+
+      <button id="btnExportImg" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow transition flex items-center gap-1.5">
+        <i class="fa-solid fa-image"></i> Export Page (PNG)
+      </button>
+      <button id="btnExportPdf" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg shadow transition flex items-center gap-1.5">
+        <i class="fa-solid fa-file-pdf"></i> Export PDF
+      </button>
+    </div>
+  </header>
+
+  <div class="flex-1 flex overflow-hidden">
+    <!-- Sidebar -->
+    <aside class="w-80 bg-slate-900 border-r border-slate-800 flex flex-col p-3.5 gap-3 overflow-y-auto z-10 select-none">
+      
+      <!-- Multi-Page Manager -->
+      <div class="bg-indigo-950/40 border border-indigo-500/30 rounded-xl p-3">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-file-lines"></i> Page Management
+          </h2>
+          <span id="pageIndicator" class="text-xs font-bold bg-indigo-600 text-white px-2 py-0.5 rounded">1 / 1</span>
+        </div>
+        
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <button id="btnPrevPage" class="flex-1 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded border border-slate-700 disabled:opacity-40">
+            <i class="fa-solid fa-chevron-left"></i> Prev
+          </button>
+          <button id="btnNextPage" class="flex-1 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded border border-slate-700 disabled:opacity-40">
+            Next <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="btnAddPage" class="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded flex items-center justify-center gap-1">
+            <i class="fa-solid fa-plus"></i> Add New Page
+          </button>
+          <button id="btnDeletePage" class="py-1.5 px-3 bg-rose-900/40 hover:bg-rose-900/70 text-rose-300 text-xs font-semibold rounded border border-rose-800/40">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Add Content (Images & Text) -->
+      <div class="bg-slate-800/60 rounded-xl p-3 border border-slate-700/70 flex flex-col gap-2.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Content Add Karein</h2>
+        
+        <!-- Upload Image -->
+        <label for="imageUpload" class="w-full flex items-center justify-center gap-2 py-2 border-2 border-dashed border-indigo-500/40 hover:border-indigo-400 rounded-lg cursor-pointer bg-slate-900/50 hover:bg-slate-900 transition text-xs font-medium text-slate-200">
+          <i class="fa-solid fa-images text-indigo-400"></i> Upload Images
+          <input id="imageUpload" type="file" multiple accept="image/*" class="hidden" />
+        </label>
+
+        <!-- Add Text Button -->
+        <button id="btnAddText" class="w-full py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-font text-cyan-400"></i> + Add Text Box
+        </button>
+      </div>
+
+      <!-- Text Styling Panel -->
+      <div id="textStylePanel" class="bg-slate-800/60 rounded-xl p-3 border border-slate-700/70 opacity-50 pointer-events-none transition-all flex flex-col gap-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+          <i class="fa-solid fa-pen-nib"></i> Text Controls
+        </h2>
+
+        <!-- Font Family & Color -->
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Font</label>
+            <select id="textFontFamily" class="w-full bg-slate-900 border border-slate-700 rounded p-1 text-slate-200 focus:outline-none">
+              <option value="Inter">Inter</option>
+              <option value="Arial">Arial</option>
+              <option value="Times New Roman">Times New Roman</option>
+              <option value="Impact">Impact</option>
+              <option value="Courier New">Courier</option>
+              <option value="Comic Sans MS">Comic Sans</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Color</label>
+            <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded p-1">
+              <input type="color" id="textColorPicker" value="#000000" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0" />
+              <span id="textColorLabel" class="text-[11px] text-slate-300">#000000</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Font Size Slider -->
+        <div>
+          <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+            <span>Font Size</span>
+            <span id="fontSizeVal">24px</span>
+          </div>
+          <input type="range" id="fontSizeRange" min="10" max="90" value="24" class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-400" />
+        </div>
+
+        <!-- Format Toggles (B, I, U) -->
+        <div class="grid grid-cols-3 gap-1.5 pt-1">
+          <button id="btnBold" class="py-1 bg-slate-800 hover:bg-slate-700 font-bold text-xs text-slate-300 rounded border border-slate-700">B</button>
+          <button id="btnItalic" class="py-1 bg-slate-800 hover:bg-slate-700 italic text-xs text-slate-300 rounded border border-slate-700">I</button>
+          <button id="btnUnderline" class="py-1 bg-slate-800 hover:bg-slate-700 underline text-xs text-slate-300 rounded border border-slate-700">U</button>
+        </div>
+      </div>
+
+      <!-- Auto Arrange Layouts -->
+      <div class="bg-slate-800/60 rounded-xl p-3 border border-slate-700/70">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Auto Arrange (Images)</h2>
+        <div class="grid grid-cols-2 gap-1.5 text-xs">
+          <button id="btnArrange1x2" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700">1 x 2 (2 Img)</button>
+          <button id="btnArrange2x2" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700">2 x 2 (4 Img)</button>
+          <button id="btnArrange2x3" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700">2 x 3 (6 Img)</button>
+          <button id="btnArrange3x3" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700">3 x 3 (9 Img)</button>
+          <button id="btnArrangePassport" class="col-span-2 p-1.5 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700">Passport Photo (4 x 8)</button>
+        </div>
+        <div class="mt-2.5">
+          <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+            <span>Spacing (Gap)</span>
+            <span id="gapVal">10px</span>
+          </div>
+          <input type="range" id="gapRange" min="0" max="40" value="10" class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+        </div>
+      </div>
+
+      <!-- General Selection & Crop Tools -->
+      <div id="selectionPanel" class="bg-slate-800/60 rounded-xl p-3 border border-slate-700/70 opacity-50 pointer-events-none transition-all">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Layer & Position</h2>
+        <div class="flex flex-col gap-2">
+          <button id="btnCrop" class="w-full py-1.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 rounded text-xs font-semibold flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-crop"></i> Crop Selected Image
+          </button>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <button id="btnBringForward" class="py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700">Forward</button>
+            <button id="btnSendBackward" class="py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700">Back</button>
+            <button id="btnDuplicate" class="py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700">Duplicate</button>
+            <button id="btnDelete" class="py-1 bg-rose-900/30 hover:bg-rose-900/50 text-rose-300 rounded border border-rose-700/50">Delete</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Info -->
+      <div class="mt-auto pt-2 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+        <button id="btnClearAll" class="text-rose-400 hover:text-rose-300">Clear Page</button>
+        <span id="objectCountBadge" class="bg-slate-800 px-2 py-0.5 rounded text-slate-300">0 Items</span>
+      </div>
+    </aside>
+
+    <!-- Canvas Workspace -->
+    <main class="flex-1 bg-slate-950 flex flex-col items-center justify-center relative overflow-auto p-8">
+      <div id="sheetWrapper" class="relative sheet-shadow bg-white rounded-sm overflow-hidden my-auto">
+        <canvas id="a4Canvas"></canvas>
+      </div>
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 bg-slate-900/90 backdrop-blur-sm border border-slate-800 text-slate-300 text-[11px] px-3.5 py-1 rounded-full flex items-center gap-2 pointer-events-none shadow-xl">
+        <i class="fa-regular fa-lightbulb text-amber-400"></i>
+        <span>Text par double-click karke direct edit karein, font/color sidebar se change karein.</span>
+      </div>
+    </main>
+  </div>
+
+  <!-- Crop Modal -->
+  <div id="cropModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex flex-col items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Crop Image</h3>
+        <button id="btnCloseCropModal" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div class="p-4 bg-slate-950 flex items-center justify-center max-h-[60vh] overflow-hidden">
+        <img id="cropperImage" src="" alt="Crop" class="max-w-full max-h-[50vh] block" />
+      </div>
+      <div class="px-5 py-3 bg-slate-900 border-t border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2 text-xs">
+          <button class="crop-ratio px-2 py-1 bg-slate-800 text-slate-200 rounded border border-slate-700" data-r="NaN">Free</button>
+          <button class="crop-ratio px-2 py-1 bg-slate-800 text-slate-200 rounded border border-slate-700" data-r="1">1:1</button>
+          <button class="crop-ratio px-2 py-1 bg-slate-800 text-slate-200 rounded border border-slate-700" data-r="1.333">4:3</button>
+          <button class="crop-ratio px-2 py-1 bg-slate-800 text-slate-200 rounded border border-slate-700" data-r="0.75">Passport</button>
+        </div>
+        <div class="flex gap-2 text-xs">
+          <button id="btnCancelCrop" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg">Cancel</button>
+          <button id="btnApplyCrop" class="px-4 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded-lg">Apply Crop</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PAGE_SIZES = {
+      a4:        { width: 595,  height: 842,  pdfFormat: 'a4' },
+      a3:        { width: 842,  height: 1191, pdfFormat: 'a3' },
+      a5:        { width: 420,  height: 595,  pdfFormat: 'a5' },
+      letter:    { width: 612,  height: 792,  pdfFormat: 'letter' },
+      legal:     { width: 612,  height: 1008, pdfFormat: 'legal' },
+      photo_4x6: { width: 288,  height: 432,  pdfFormat: [288, 432] },
+      photo_5x7: { width: 360,  height: 504,  pdfFormat: [360, 504] }
+    };
+
+    let currentSizeKey = 'a4';
+    let isLandscape = false;
+    let canvas, cropper = null, activeCropTarget = null;
+
+    let pagesData = [null];
+    let currentPageIndex = 0;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initCanvas();
+      setupEvents();
+      updatePageUI();
+    });
+
+    function getActiveDimensions() {
+      const base = PAGE_SIZES[currentSizeKey];
+      return isLandscape 
+        ? { width: base.height, height: base.width }
+        : { width: base.width, height: base.height };
+    }
+
+    function initCanvas() {
+      const dims = getActiveDimensions();
+      const htmlCanvas = document.getElementById('a4Canvas');
+      htmlCanvas.width = dims.width;
+      htmlCanvas.height = dims.height;
+
+      canvas = new fabric.Canvas('a4Canvas', {
+        width: dims.width,
+        height: dims.height,
+        backgroundColor: '#ffffff',
+        selection: true
+      });
+
+      fabric.Object.prototype.set({
+        borderColor: '#6366f1',
+        cornerColor: '#ffffff',
+        cornerStrokeColor: '#4f46e5',
+        cornerStyle: 'circle',
+        cornerSize: 10,
+        transparentCorners: false
+      });
+
+      canvas.on('selection:created', onObjectSelected);
+      canvas.on('selection:updated', onObjectSelected);
+      canvas.on('selection:cleared', onObjectCleared);
+      canvas.on('object:added', updateCount);
+      canvas.on('object:removed', updateCount);
+    }
+
+    function onObjectSelected(e) {
+      document.getElementById('selectionPanel').classList.remove('opacity-50', 'pointer-events-none');
+      const obj = canvas.getActiveObject();
+      const textPanel = document.getElementById('textStylePanel');
+      const btnCrop = document.getElementById('btnCrop');
+
+      if (obj && (obj.type === 'i-text' || obj.type === 'text')) {
+        textPanel.classList.remove('opacity-50', 'pointer-events-none');
+        btnCrop.classList.add('opacity-40', 'pointer-events-none');
+
+        // Sync panel values with selected text
+        document.getElementById('textFontFamily').value = obj.fontFamily || 'Inter';
+        document.getElementById('textColorPicker').value = obj.fill || '#000000';
+        document.getElementById('textColorLabel').innerText = obj.fill || '#000000';
+        document.getElementById('fontSizeRange').value = obj.fontSize || 24;
+        document.getElementById('fontSizeVal').innerText = (obj.fontSize || 24) + 'px';
+      } else {
+        textPanel.classList.add('opacity-50', 'pointer-events-none');
+        btnCrop.classList.remove('opacity-40', 'pointer-events-none');
+      }
+    }
+
+    function onObjectCleared() {
+      document.getElementById('selectionPanel').classList.add('opacity-50', 'pointer-events-none');
+      document.getElementById('textStylePanel').classList.add('opacity-50', 'pointer-events-none');
+    }
+
+    function setupEvents() {
+      document.getElementById('pageSizeSelect').addEventListener('change', (e) => {
+        currentSizeKey = e.target.value;
+        applyCanvasResize();
+      });
+
+      document.getElementById('btnPortrait').onclick = () => setOrientation(false);
+      document.getElementById('btnLandscape').onclick = () => setOrientation(true);
+
+      // Multi-page
+      document.getElementById('btnAddPage').onclick = addNewPage;
+      document.getElementById('btnPrevPage').onclick = prevPage;
+      document.getElementById('btnNextPage').onclick = nextPage;
+      document.getElementById('btnDeletePage').onclick = deleteCurrentPage;
+
+      // Add Text
+      document.getElementById('btnAddText').onclick = addTextBox;
+
+      // Text Formatting
+      document.getElementById('textFontFamily').onchange = (e) => {
+        const obj = canvas.getActiveObject();
+        if (obj && obj.type === 'i-text') { obj.set('fontFamily', e.target.value); canvas.renderAll(); }
+      };
+
+      document.getElementById('textColorPicker').oninput = (e) => {
+        const obj = canvas.getActiveObject();
+        document.getElementById('textColorLabel').innerText = e.target.value;
+        if (obj && obj.type === 'i-text') { obj.set('fill', e.target.value); canvas.renderAll(); }
+      };
+
+      document.getElementById('fontSizeRange').oninput = (e) => {
+        const obj = canvas.getActiveObject();
+        document.getElementById('fontSizeVal').innerText = e.target.value + 'px';
+        if (obj && obj.type === 'i-text') { obj.set('fontSize', parseInt(e.target.value, 10)); canvas.renderAll(); }
+      };
+
+      document.getElementById('btnBold').onclick = () => {
+        const obj = canvas.getActiveObject();
+        if (obj && obj.type === 'i-text') {
+          obj.set('fontWeight', obj.fontWeight === 'bold' ? 'normal' : 'bold');
+          canvas.renderAll();
+        }
+      };
+
+      document.getElementById('btnItalic').onclick = () => {
+        const obj = canvas.getActiveObject();
+        if (obj && obj.type === 'i-text') {
+          obj.set('fontStyle', obj.fontStyle === 'italic' ? 'normal' : 'italic');
+          canvas.renderAll();
+        }
+      };
+
+      document.getElementById('btnUnderline').onclick = () => {
+        const obj = canvas.getActiveObject();
+        if (obj && obj.type === 'i-text') {
+          obj.set('underline', !obj.underline);
+          canvas.renderAll();
+        }
+      };
+
+      // Layouts & Uploads
+      document.getElementById('imageUpload').onchange = handleUpload;
+      document.getElementById('btnArrange1x2').onclick = () => autoArrange(1, 2);
+      document.getElementById('btnArrange2x2').onclick = () => autoArrange(2, 2);
+      document.getElementById('btnArrange2x3').onclick = () => autoArrange(2, 3);
+      document.getElementById('btnArrange3x3').onclick = () => autoArrange(3, 3);
+      document.getElementById('btnArrangePassport').onclick = () => autoArrange(4, 8);
+      document.getElementById('gapRange').oninput = (e) => document.getElementById('gapVal').innerText = e.target.value + 'px';
+
+      // Object Tools
+      document.getElementById('btnBringForward').onclick = () => { const o = canvas.getActiveObject(); if (o) { o.bringForward(); canvas.renderAll(); } };
+      document.getElementById('btnSendBackward').onclick = () => { const o = canvas.getActiveObject(); if (o) { o.sendBackwards(); canvas.renderAll(); } };
+      document.getElementById('btnDuplicate').onclick = duplicate;
+      document.getElementById('btnDelete').onclick = delSelected;
+      document.getElementById('btnClearAll').onclick = () => { canvas.clear(); canvas.setBackgroundColor('#ffffff', canvas.renderAll.bind(canvas)); };
+
+      // Crop
+      document.getElementById('btnCrop').onclick = openCropper;
+      document.getElementById('btnCloseCropModal').onclick = closeCropper;
+      document.getElementById('btnCancelCrop').onclick = closeCropper;
+      document.getElementById('btnApplyCrop').onclick = applyCrop;
+      document.querySelectorAll('.crop-ratio').forEach(b => {
+        b.onclick = (e) => {
+          const r = parseFloat(e.target.dataset.r);
+          if (cropper) cropper.setAspectRatio(isNaN(r) ? NaN : r);
+        };
+      });
+
+      // Exports
+      document.getElementById('btnExportImg').onclick = exportImg;
+      document.getElementById('btnExportPdf').onclick = exportPdf;
+    }
+
+    function addTextBox() {
+      const text = new fabric.IText('Yahan type karein', {
+        left: canvas.width / 2 - 80,
+        top: canvas.height / 2 - 20,
+        fontFamily: 'Inter',
+        fill: '#000000',
+        fontSize: 24,
+        cornerSize: 10
+      });
+      canvas.add(text);
+      canvas.setActiveObject(text);
+      canvas.renderAll();
+    }
+
+    function applyCanvasResize() {
+      const dims = getActiveDimensions();
+      canvas.setWidth(dims.width);
+      canvas.setHeight(dims.height);
+      canvas.renderAll();
+    }
+
+    function setOrientation(landscape) {
+      isLandscape = landscape;
+      document.getElementById('btnPortrait').className = landscape ? "px-2.5 py-1 text-xs text-slate-400" : "px-2.5 py-1 text-xs bg-indigo-600 text-white rounded";
+      document.getElementById('btnLandscape').className = landscape ? "px-2.5 py-1 text-xs bg-indigo-600 text-white rounded" : "px-2.5 py-1 text-xs text-slate-400";
+      applyCanvasResize();
+    }
+
+    function saveCurrentPageState() {
+      pagesData[currentPageIndex] = canvas.toJSON();
+    }
+
+    function loadPageState(index) {
+      canvas.clear();
+      if (pagesData[index]) {
+        canvas.loadFromJSON(pagesData[index], () => {
+          canvas.renderAll();
+          updateCount();
+        });
+      } else {
+        canvas.setBackgroundColor('#ffffff', canvas.renderAll.bind(canvas));
+        updateCount();
+      }
+    }
+
+    function addNewPage() {
+      saveCurrentPageState();
+      pagesData.push(null);
+      currentPageIndex = pagesData.length - 1;
+      loadPageState(currentPageIndex);
+      updatePageUI();
+    }
+
+    function prevPage() {
+      if (currentPageIndex > 0) {
+        saveCurrentPageState();
+        currentPageIndex--;
+        loadPageState(currentPageIndex);
+        updatePageUI();
+      }
+    }
+
+    function nextPage() {
+      if (currentPageIndex < pagesData.length - 1) {
+        saveCurrentPageState();
+        currentPageIndex++;
+        loadPageState(currentPageIndex);
+        updatePageUI();
+      }
+    }
+
+    function deleteCurrentPage() {
+      if (pagesData.length <= 1) return alert('Kam se kam ek page hona zaroori hai!');
+      if (confirm(`Page ${currentPageIndex + 1} ko delete karein?`)) {
+        pagesData.splice(currentPageIndex, 1);
+        if (currentPageIndex >= pagesData.length) currentPageIndex = pagesData.length - 1;
+        loadPageState(currentPageIndex);
+        updatePageUI();
+      }
+    }
+
+    function updatePageUI() {
+      document.getElementById('pageIndicator').innerText = `${currentPageIndex + 1} / ${pagesData.length}`;
+      document.getElementById('btnPrevPage').disabled = (currentPageIndex === 0);
+      document.getElementById('btnNextPage').disabled = (currentPageIndex === pagesData.length - 1);
+    }
+
+    function updateCount() {
+      const objs = canvas.getObjects();
+      document.getElementById('objectCountBadge').innerText = `${objs.length} Items`;
+    }
+
+    function handleUpload(e) {
+      const files = Array.from(e.target.files);
+      files.forEach((f, i) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          fabric.Image.fromURL(ev.target.result, (img) => {
+            const dims = getActiveDimensions();
+            const scale = Math.min((dims.width * 0.4) / img.width, (dims.height * 0.4) / img.height, 1);
+            img.set({ scaleX: scale, scaleY: scale, left: 30 + (i * 20) % 200, top: 30 + (i * 20) % 200 });
+            canvas.add(img);
+            canvas.renderAll();
+          });
+        };
+        reader.readAsDataURL(f);
+      });
+      e.target.value = '';
+    }
+
+    function autoArrange(cols, rows) {
+      const images = canvas.getObjects().filter(o => o.type === 'image');
+      if (!images.length) return alert('Pehle images add karein!');
+      const gap = parseInt(document.getElementById('gapRange').value, 10);
+      const dims = getActiveDimensions();
+      const margin = 20;
+      const cellW = (dims.width - (margin * 2) - ((cols - 1) * gap)) / cols;
+      const cellH = (dims.height - (margin * 2) - ((rows - 1) * gap)) / rows;
+
+      images.forEach((img, i) => {
+        const c = i % cols;
+        const r = Math.floor(i / cols) % rows;
+        const scale = Math.min(cellW / img.width, cellH / img.height);
+        img.set({
+          scaleX: scale,
+          scaleY: scale,
+          left: margin + c * (cellW + gap) + (cellW - img.width * scale) / 2,
+          top: margin + r * (cellH + gap) + (cellH - img.height * scale) / 2,
+          angle: 0
+        });
+        img.setCoords();
+      });
+      canvas.renderAll();
+    }
+
+    function duplicate() {
+      const o = canvas.getActiveObject();
+      if (o) o.clone((c) => { canvas.discardActiveObject(); c.set({ left: c.left + 20, top: c.top + 20 }); canvas.add(c); canvas.setActiveObject(c); });
+    }
+
+    function delSelected() {
+      canvas.getActiveObjects().forEach(o => canvas.remove(o));
+      canvas.discardActiveObject();
+    }
+
+    function openCropper() {
+      const active = canvas.getActiveObject();
+      if (!active || active.type !== 'image') return;
+      activeCropTarget = active;
+      const modal = document.getElementById('cropModal');
+      const cropperImg = document.getElementById('cropperImage');
+      cropperImg.src = active.getElement().src;
+      modal.classList.remove('hidden');
+      if (cropper) cropper.destroy();
+      cropper = new Cropper(cropperImg, { viewMode: 1, autoCropArea: 0.9 });
+    }
+
+    function closeCropper() {
+      document.getElementById('cropModal').classList.add('hidden');
+      if (cropper) { cropper.destroy(); cropper = null; }
+      activeCropTarget = null;
+    }
+
+    function applyCrop() {
+      if (!cropper || !activeCropTarget) return;
+      const dataUrl = cropper.getCroppedCanvas().toDataURL('image/png');
+      fabric.Image.fromURL(dataUrl, (newImg) => {
+        newImg.set({
+          left: activeCropTarget.left,
+          top: activeCropTarget.top,
+          scaleX: activeCropTarget.scaleX,
+          scaleY: activeCropTarget.scaleY
+        });
+        canvas.remove(activeCropTarget);
+        canvas.add(newImg);
+        canvas.setActiveObject(newImg);
+        closeCropper();
+      });
+    }
+
+    function exportImg() {
+      canvas.discardActiveObject();
+      canvas.renderAll();
+      const a = document.createElement('a');
+      a.download = `Sheet_${currentSizeKey}_Page_${currentPageIndex + 1}_${Date.now()}.png`;
+      a.href = canvas.toDataURL({ format: 'png', multiplier: 3 });
+      a.click();
+    }
+
+    async function exportPdf() {
+      saveCurrentPageState();
+      canvas.discardActiveObject();
+      canvas.renderAll();
+
+      const { jsPDF } = window.jspdf;
+      const orientation = isLandscape ? 'landscape' : 'portrait';
+      const sizeConf = PAGE_SIZES[currentSizeKey];
+      const dims = getActiveDimensions();
+
+      const doc = new jsPDF({
+        orientation: orientation,
+        unit: 'pt',
+        format: sizeConf.pdfFormat
+      });
+
+      const initialPage = currentPageIndex;
+
+      for (let i = 0; i < pagesData.length; i++) {
+        if (i > 0) doc.addPage(sizeConf.pdfFormat, orientation);
+        
+        await new Promise((resolve) => {
+          canvas.clear();
+          const onReady = () => {
+            canvas.renderAll();
+            const imgData = canvas.toDataURL({ format: 'jpeg', quality: 0.95, multiplier: 3 });
+            doc.addImage(imgData, 'JPEG', 0, 0, dims.width, dims.height);
+            resolve();
+          };
+
+          if (pagesData[i]) {
+            canvas.loadFromJSON(pagesData[i], onReady);
+          } else {
+            canvas.setBackgroundColor('#ffffff', onReady);
+          }
+        });
+      }
+
+      doc.save(`SheetForge_${currentSizeKey}_${Date.now()}.pdf`);
+
+      currentPageIndex = initialPage;
+      loadPageState(currentPageIndex);
+      updatePageUI();
+    }
+  </script>
+</body>
+</html>
